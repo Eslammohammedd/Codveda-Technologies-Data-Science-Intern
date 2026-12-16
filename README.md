@@ -45,7 +45,7 @@ Codveda_Internship/
 │
 ├── .gitignore                        # Git ignore file (excludes virtualenvs, checkpoints, cache)
 ├── requirements.txt                  # Dependency configurations
-├── inference.py                      # Production-ready model deployment & prediction tool
+├── inference.py                      # Sample Iris inference script
 └── README.md                         # Project documentation
 ```
 
@@ -56,7 +56,7 @@ Codveda_Internship/
 1. **Clone the repository**:
    ```bash
    git clone https://github.com/Eslammohammedd/Codveda-Technologies-Data-Science-Intern.git
-   cd Codveda-Data-Science-Intern
+   cd Codveda-Technologies-Data-Science-Intern
    ```
 
 2. **Create a Virtual Environment** (Recommended):
@@ -79,15 +79,15 @@ Codveda_Internship/
 
 | Level | Task / Notebook | Goal | Primary Tools | Status |
 | :--- | :--- | :--- | :--- | :---: |
-| **L1: Basic** | `00_web_scraping.ipynb` | Extract books data with multi-page handling | `BeautifulSoup`, `requests`, `pandas` |  Completed |
-| | `01_data_cleaning.ipynb` | Standardize price, encode ratings & impute | `pandas`, `scikit-learn` |  Completed |
-| | `02_eda.ipynb` | Analyze variables & export PDF report | `seaborn`, `matplotlib`, `PdfPages` |  Completed |
-| **L2: Intermediate** | `01_regression_modeling.ipynb` | Predict house prices & compare ML regressors | `scikit-learn`, `RandomForestRegressor` |  Completed |
-| | `02_classification.ipynb` | Classify Iris species & evaluate ROC curves | `scikit-learn`, `SVC`, `LogisticRegression` |  Completed |
-| | `03_clustering.ipynb` | Customer segmentation via K-Means & PCA | `scikit-learn`, `KMeans`, `PCA` |  Completed |
-| **L3: Advanced** | `01_time_series.ipynb` | Forecast airline passenger volume (ARIMA) | `statsmodels` (ARIMA), `seasonal_decompose` |  Completed |
-| | `02_nlp_classification.ipynb` | Text sentiment classification & confusion matrix | `nltk`, `TfidfVectorizer`, `MultinomialNB` |  Completed |
-| | `03_neural_networks.ipynb` | Deep learning classifier on MNIST digits | `TensorFlow`, `Keras` |  Completed |
+| **L1: Basic** | `00_web_scraping.ipynb` | Extract books data with multi-page handling | `BeautifulSoup`, `requests`, `pandas` | Completed |
+| | `01_data_cleaning.ipynb` | Standardize price, encode ratings & impute | `pandas`, `scikit-learn` | Completed |
+| | `02_eda.ipynb` | Analyze variables & export PDF report | `seaborn`, `matplotlib`, `PdfPages` | Completed |
+| **L2: Intermediate** | `01_regression_modeling.ipynb` | Predict house prices & compare ML regressors | `scikit-learn`, `RandomForestRegressor` | Completed |
+| | `02_classification.ipynb` | Classify Iris species & evaluate ROC curves | `scikit-learn`, `SVC`, `LogisticRegression` | Completed |
+| | `03_clustering.ipynb` | Customer segmentation via K-Means & PCA | `scikit-learn`, `KMeans`, `PCA` | Completed |
+| **L3: Advanced** | `01_time_series.ipynb` | Forecast airline passenger volume (ARIMA) | `statsmodels` (ARIMA), `seasonal_decompose` | Completed |
+| | `02_nlp_classification.ipynb` | Text sentiment classification & confusion matrix | `nltk`, `TfidfVectorizer`, `MultinomialNB` | Completed |
+| | `03_neural_networks.ipynb` | Deep learning classifier on MNIST digits | `TensorFlow`, `Keras` | In Progress (Not Yet Executed) |
 
 ---
 
@@ -100,9 +100,9 @@ python -m pytest
 
 ---
 
-## 🚀 Model Deployment & Inference
+## 🚀 Sample Inference Script
 
-A production-ready inference script is provided to showcase real-time prediction using the saved SVM classifier:
+A sample inference script (`inference.py`) is provided to demonstrate prediction using the saved SVM classifier:
 ```bash
 python inference.py
 ```

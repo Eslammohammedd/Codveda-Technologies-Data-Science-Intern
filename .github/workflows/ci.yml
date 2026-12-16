@@ -16,7 +16,7 @@ jobs:
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pandas pytest
+          pip install pandas scikit-learn statsmodels joblib pytest
       - name: Compile Python
         run: python -m compileall -q .
       - name: Run tests

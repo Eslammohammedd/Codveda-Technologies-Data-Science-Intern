@@ -19,5 +19,43 @@ jobs:
           pip install pandas scikit-learn statsmodels joblib pytest
       - name: Compile Python
         run: python -m compileall -q .
+      - name: Repo hygiene check
+        run: |
+          python - <<'EOF'
+          import json
+          import posixpath
+          import re
+          import subprocess
+          from pathlib import Path
+
+          tracked = set(subprocess.check_output(["git", "ls-files"], text=True).splitlines())
+
+          for f in sorted(tracked):
+              if f.endswith((".json", ".ipynb")):
+                  json.loads(Path(f).read_text(encoding="utf-8"))
+
+          bad_path = re.compile(r"c:[\\/]users[\\/]", re.IGNORECASE)
+          for f in sorted(tracked):
+              if f.endswith(".py"):
+                  content = Path(f).read_text(encoding="utf-8", errors="ignore")
+                  assert not bad_path.search(content), f"Hardcoded user path in {f}"
+
+          link_re = re.compile(r"!\[[^\]]*\]\(([^)]+)\)|\[[^\]]+\]\(([^)]+)\)")
+          for f in sorted(tracked):
+              if Path(f).name.lower().startswith("readme") and f.endswith(".md"):
+                  text = Path(f).read_text(encoding="utf-8")
+                  base = Path(f).parent.as_posix()
+                  for m in link_re.finditer(text):
+                      target = (m.group(1) or m.group(2)).strip()
+                      if not target or target.startswith(("http://", "https://", "mailto:", "#")):
+                          continue
+                      target = target.split("#", 1)[0].split("?", 1)[0]
+                      if not target:
+                          continue
+                      resolved = posixpath.normpath(posixpath.join(base, target)) if base != "." else posixpath.normpath(target)
+                      assert resolved in tracked, f"Broken link in {f}: {target} -> {resolved}"
+
+          print("Repo hygiene check passed.")
+          EOF
       - name: Run tests
         run: python -m pytest tests -q

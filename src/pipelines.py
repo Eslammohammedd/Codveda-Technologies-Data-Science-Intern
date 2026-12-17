@@ -27,10 +27,12 @@ from sklearn.metrics import (
     r2_score,
     recall_score,
 )
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
+
+from sklearn.naive_bayes import ComplementNB
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
-from sklearn.svm import SVC
+from sklearn.svm import LinearSVC, SVC
 
 
 def _save_artifact(artifact: Any, model_path: Optional[Union[str, Path]]) -> Optional[str]:
@@ -274,4 +276,104 @@ def evaluate_time_series_split(
         "forecast": forecast,
         "test": actual,
         "model": fitted_model,
+    }
+
+
+def compare_nlp_models_cv(
+    texts: Iterable[str],
+    labels: Sequence[Any],
+    test_size: float = 0.2,
+    random_state: int = 42,
+    n_splits: int = 5,
+) -> Dict[str, Any]:
+    """Compare TF-IDF NLP models via StratifiedKFold CV on the training split only.
+
+    Splits raw texts into train and held-out test sets first, runs StratifiedKFold
+    cross-validation strictly on the training split to compare TF-IDF +
+    LogisticRegression, LinearSVC (word 1-2 and char_wb 3-5 with balanced class
+    weights), and ComplementNB, selects the best pipeline by CV Macro-F1, and
+    evaluates once on the untouched test set.
+    """
+    texts_series = pd.Series(list(texts), dtype="object")
+    labels_series = pd.Series(list(labels))
+    min_class_count = int(labels_series.value_counts().min())
+    stratify_target = labels_series if min_class_count >= 2 else None
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        texts_series,
+        labels_series,
+        test_size=test_size,
+        random_state=random_state,
+        stratify=stratify_target,
+    )
+
+    train_min_class = int(y_train.value_counts().min())
+    effective_splits = min(n_splits, train_min_class)
+    if effective_splits < 2:
+        raise ValueError(
+            f"Need at least 2 samples per class in training split for StratifiedKFold CV, got {train_min_class}."
+        )
+
+    cv = StratifiedKFold(n_splits=effective_splits, shuffle=True, random_state=random_state)
+
+    candidates: Dict[str, Pipeline] = {
+        "tfidf_word_logreg": Pipeline(
+            steps=[
+                ("tfidf", TfidfVectorizer(stop_words="english", ngram_range=(1, 2), sublinear_tf=True)),
+                ("model", LogisticRegression(max_iter=1000, random_state=random_state)),
+            ]
+        ),
+        "tfidf_word_linearsvc": Pipeline(
+            steps=[
+                ("tfidf", TfidfVectorizer(stop_words="english", ngram_range=(1, 2), sublinear_tf=True)),
+                ("model", LinearSVC(class_weight="balanced", random_state=random_state)),
+            ]
+        ),
+        "tfidf_char_linearsvc": Pipeline(
+            steps=[
+                ("tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)),
+                ("model", LinearSVC(class_weight="balanced", random_state=random_state)),
+            ]
+        ),
+        "tfidf_word_complement_nb": Pipeline(
+            steps=[
+                ("tfidf", TfidfVectorizer(stop_words="english", ngram_range=(1, 2), sublinear_tf=True)),
+                ("model", ComplementNB()),
+            ]
+        ),
+    }
+
+    cv_results: Dict[str, Dict[str, float]] = {}
+    for name, candidate in candidates.items():
+        scores = cross_val_score(candidate, X_train, y_train, cv=cv, scoring="f1_macro")
+        cv_results[name] = {
+            "cv_macro_f1_mean": float(np.mean(scores)),
+            "cv_macro_f1_std": float(np.std(scores)),
+        }
+
+    best_model_name = max(cv_results, key=lambda name: cv_results[name]["cv_macro_f1_mean"])
+    best_pipeline = candidates[best_model_name]
+    best_pipeline.fit(X_train, y_train)
+    y_pred = best_pipeline.predict(X_test)
+
+    test_metrics = {
+        "accuracy": float(accuracy_score(y_test, y_pred)),
+        "precision": float(precision_score(y_test, y_pred, average="macro", zero_division=0)),
+        "recall": float(recall_score(y_test, y_pred, average="macro", zero_division=0)),
+        "macro_f1": float(f1_score(y_test, y_pred, average="macro", zero_division=0)),
+        "confusion_matrix": confusion_matrix(y_test, y_pred),
+    }
+
+    return {
+        "best_model_name": best_model_name,
+        "best_pipeline": best_pipeline,
+        "best_cv_macro_f1": cv_results[best_model_name]["cv_macro_f1_mean"],
+        "cv_results": cv_results,
+        "test_metrics": test_metrics,
+        "metrics": test_metrics,
+        "train_size": len(X_train),
+        "test_size": len(X_test),
+        "n_splits": effective_splits,
+        "y_test": y_test,
+        "y_pred": y_pred,
     }

@@ -119,6 +119,21 @@ print(result["metrics"])
 
 ---
 
+## Verified Phase 3 Results (Zero Data Leakage)
+
+- **Regression (`house_prices.csv`, 506 rows):** `R² = 0.8921`, `RMSE = 2.8130`, `MAE = 2.0411`
+- **Classification (`iris.csv`, all 3 classes):** `Accuracy = 96.67%`, `Precision = 96.97%`, `Recall = 96.67%`, `Macro-F1 = 96.66%`
+- **Time Series (`airline_passengers.csv`, chronological 120/24 split, `SARIMAX(1,1,1)(1,1,1,12)`):** `RMSE = 75.63`, `MAE = 69.90` (improved over old non-seasonal ARIMA `RMSE = 80.66`)
+- **NLP (`sentiment_reviews.csv`, 8 classes >=15 samples, 5-fold Stratified CV on Train only):**
+  - Old leaked notebook: `21% Acc / 0.08 Macro-F1`
+  - Phase 2 baseline (`word TF-IDF + LogReg`): `55.81% Acc / 47.52% Macro-F1` (`CV = 0.5374`)
+  - Phase 3 CV winner (`char_wb (3,5) TF-IDF + LinearSVC(balanced)`): **`62.79% Acc / 64.25% Macro-F1`** (`CV = 0.6610`, `+16.73` Macro-F1 pts on untouched test set!)
+- **Neural Networks (`03_neural_networks.ipynb`, TensorFlow `2.21.0`, MNIST `60,000 / 10,000` on Google Colab L4):**
+  - Baseline (`lr=0.001, batch=32`, 5 epochs, `29.12s`): **`97.51%` Test Accuracy**, `0.0787` Test Loss
+  - Tuned (`lr=0.01, batch=128`, 5 epochs, `20.56s`): `96.94%` Test Accuracy, `0.1177` Test Loss
+
+---
+
 ## Honest Task Status Table
 
 | Level | Notebook | Goal | Primary Tools | Status |
@@ -131,13 +146,13 @@ print(result["metrics"])
 | **L2: Intermediate** | `03_clustering.ipynb` | Customer segmentation with K-Means & PCA | `scikit-learn`, `KMeans`, `PCA` | Completed |
 | **L3: Advanced** | `01_time_series.ipynb` | Airline passenger forecasting | `statsmodels` (`ARIMA` / `SARIMAX`) | Completed |
 | **L3: Advanced** | `02_nlp_classification.ipynb` | Sentiment text classification | `nltk`, `TfidfVectorizer`, `LogisticRegression` | Completed (Pipeline pattern aligned in `src/pipelines.py` & `scripts/fix_nlp.py`) |
-| **L3: Advanced** | `03_neural_networks.ipynb` | MNIST handwritten digit classifier | `TensorFlow`, `Keras` | Not Yet Executed (Requires TensorFlow execution environment) |
+| **L3: Advanced** | `03_neural_networks.ipynb` | MNIST handwritten digit classifier | `TensorFlow`, `Keras` | Completed & Executed (Colab TF 2.21) |
 
 ---
 
 ## Limitations
 
-- `level_3_advanced/03_neural_networks.ipynb` has not been executed yet because TensorFlow is not installed in the lightweight CI test environment.
+- `level_3_advanced/03_neural_networks.ipynb` requires TensorFlow (verified on Google Colab L4 with TensorFlow `2.21.0`) and is not run inside the lightweight CI test environment.
 - Legacy `.pkl` artifacts in `level_2_intermediate/models/` and `level_3_advanced/models/` remain untouched for backward compatibility alongside the new self-contained pipeline pattern.
 - The lightweight CI workflow installs core ML/testing dependencies (`pandas`, `scikit-learn`, `statsmodels`, `joblib`, `pytest`) rather than full `tensorflow` to keep automated runs fast.
 

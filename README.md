@@ -40,35 +40,90 @@ Real-world data science workflows require reproducible preprocessing, leak-free 
 
 ```text
 Codveda-Technologies-Data-Science-Intern/
-├── .github/workflows/ci.yml           # GitHub Actions CI (compileall + pytest)
+├── .gitattributes
+├── .github/
+│   ├── dependabot.yml
+│   └── workflows/
+│       └── ci.yml                                # GitHub Actions CI (compileall, hygiene check & pytest)
+├── .gitignore                                    # Excludes new *.pkl / *.joblib runtime model artifacts
+├── docs/
+│   ├── Data Science Task List (1).pdf            # Official task specification PDF
+│   └── INTERNSHIP_INSTRUCTIONS_AR.md             # Internship instructions (Arabic)
+├── level_1_basic/
+│   ├── 00_web_scraping.ipynb                     # Books to Scrape multi-page scraper
+│   ├── 01_data_cleaning.ipynb                    # Price cleaning, encoding & imputation
+│   ├── 02_eda.ipynb                              # EDA & PDF report generation
+│   ├── data/
+│   │   ├── iris.csv
+│   │   └── scraped_books_raw.csv
+│   ├── models/
+│   │   ├── encoder.pkl                           # Tracked legacy artifact (new *.pkl excluded by .gitignore)
+│   │   └── scaler.pkl                            # Tracked legacy artifact (new *.pkl excluded by .gitignore)
+│   └── outputs/
+│       ├── cleaned_books.csv
+│       ├── cleaned_iris.csv
+│       └── eda_report.pdf
+├── level_2_intermediate/
+│   ├── 01_regression_modeling.ipynb              # House price regression modeling
+│   ├── 02_classification.ipynb                   # Iris species classification
+│   ├── 03_clustering.ipynb                       # Customer segmentation (K-Means + PCA)
+│   ├── data/
+│   │   ├── customer_churn.csv
+│   │   ├── customer_churn_test.csv
+│   │   ├── house_prices.csv
+│   │   └── iris.csv
+│   ├── models/                                   # Legacy tracked *.pkl + runtime pipeline artifacts (excluded by .gitignore)
+│   │   ├── best_regression_model.pkl             # Tracked legacy artifact
+│   │   ├── classifier_svm.pkl                    # Tracked legacy artifact
+│   │   ├── kmeans_model.pkl                      # Tracked legacy artifact
+│   │   ├── label_encoder.pkl                     # Tracked legacy artifact
+│   │   ├── logistic_model.pkl                    # Tracked legacy artifact
+│   │   ├── pca_model.pkl                         # Tracked legacy artifact
+│   │   ├── scaler.pkl                            # Tracked legacy artifact
+│   │   ├── classification_pipeline.pkl           # (generated at runtime / excluded by .gitignore)
+│   │   └── regression_pipeline.pkl               # (generated at runtime / excluded by .gitignore)
+│   └── outputs/
+│       ├── classification_predictions.csv
+│       ├── clustered_data.csv
+│       └── regression_results.csv
+├── level_3_advanced/
+│   ├── 01_time_series.ipynb                      # Airline passenger forecasting (ARIMA/SARIMAX)
+│   ├── 02_nlp_classification.ipynb               # Sentiment analysis (TF-IDF + NB / LogReg / LinearSVC)
+│   ├── 03_neural_networks.ipynb                  # MNIST digit recognition (TensorFlow/Keras)
+│   ├── data/
+│   │   ├── airline_passengers.csv
+│   │   └── sentiment_reviews.csv
+│   ├── models/                                   # Legacy tracked *.pkl (new *.pkl generated at runtime / excluded by .gitignore)
+│   │   ├── arima_model.pkl
+│   │   ├── logistic_nlp_model.pkl
+│   │   ├── naive_bayes_model.pkl
+│   │   └── tfidf_vectorizer.pkl
+│   └── outputs/
+│       ├── arima_forecast.csv
+│       └── nlp_predictions.csv
+├── scripts/
+│   ├── add_exports_level2.py
+│   ├── add_exports_level3.py
+│   ├── fix_nlp.py                                # Leakage-free NLP notebook generator
+│   ├── fix_regression.py                         # Leakage-free regression notebook generator
+│   ├── generate_eda_nb.py
+│   ├── generate_eng_nbs.py
+│   ├── generate_level2_task2.py
+│   ├── generate_level3_task3.py
+│   ├── generate_levels_2_3.py
+│   ├── generate_nb.py
+│   ├── generate_unified_level1.py
+│   ├── generate_web_scraping_nb.py
+│   └── update_level1_outputs.py
 ├── src/
 │   ├── __init__.py
-│   └── pipelines.py                   # Leakage-free sklearn Pipelines & SARIMAX split
-├── level_1_basic/
-│   ├── 00_web_scraping.ipynb          # Books to Scrape multi-page scraper
-│   ├── 01_data_cleaning.ipynb         # Price cleaning, encoding & imputation
-│   ├── 02_eda.ipynb                   # EDA & PDF report generation
-│   └── data/, outputs/
-├── level_2_intermediate/
-│   ├── 01_regression_modeling.ipynb   # House price regression modeling
-│   ├── 02_classification.ipynb        # Iris species classification
-│   ├── 03_clustering.ipynb            # Customer segmentation (K-Means + PCA)
-│   └── data/, models/, outputs/
-├── level_3_advanced/
-│   ├── 01_time_series.ipynb           # Airline passenger forecasting (ARIMA/SARIMAX)
-│   ├── 02_nlp_classification.ipynb    # Sentiment analysis (TF-IDF + NB / LogReg)
-│   ├── 03_neural_networks.ipynb       # MNIST digit recognition (TensorFlow/Keras)
-│   └── data/, models/, outputs/
-├── scripts/
-│   ├── fix_regression.py              # Leakage-free regression notebook generator
-│   ├── fix_nlp.py                     # Leakage-free NLP notebook generator
-│   └── ...                            # Portfolio generation & export utilities
+│   └── pipelines.py                              # Leakage-free sklearn Pipelines & SARIMAX split
 ├── tests/
-│   └── test_project.py                # Pipeline, zero-leakage, TS, and inference tests
-├── docs/                              # Internship task specifications
-├── inference.py                       # Iris inference utility
-├── requirements.txt                   # Project dependencies
-└── README.md                          # Project documentation
+│   └── test_project.py                           # Pipeline, zero-leakage, TS, and inference tests
+├── inference.py                                  # Iris inference utility
+├── LICENSE                                       # MIT License
+├── requirements.txt                              # Project dependencies
+└── README.md                                     # Project documentation
 ```
 
 ---

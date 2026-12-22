@@ -125,16 +125,17 @@ def main() -> None:
 
     with tab_bench:
         st.subheader("Verified Internship Evaluation Summary (8/8 Passing pytest)")
-        bench_df = pd.DataFrame(
-            [
-                {"Task": "House Price Regression", "Model": "RandomForest Pipeline", "Key Metric": "R² = 0.8921, RMSE = 2.8130"},
-                {"Task": "Iris Classification", "Model": "SVM Pipeline", "Key Metric": "96.67% Acc, 96.66% Macro-F1"},
-                {"Task": "Time-Series Forecasting", "Model": "Chronological SARIMAX(1,1,1)(1,1,1,12)", "Key Metric": "RMSE 75.63 (down from 80.66)"},
-                {"Task": "Imbalanced NLP Sentiment", "Model": "5-Fold CV LinearSVC (char_wb 3-5)", "Key Metric": "64.25% Macro-F1 (up from 47.52%)"},
-                {"Task": "Handwritten Digits", "Model": "TensorFlow 2.21.0 NN", "Key Metric": "97.51% Test Accuracy"},
-            ]
+        st.markdown(
+            """
+| Task | Model | Key Metric |
+|---|---|---|
+| House Price Regression | RandomForest Pipeline | R² = 0.8921, RMSE = 2.8130 |
+| Iris Classification | SVM Pipeline | 96.67% Acc, 96.66% Macro-F1 |
+| Time-Series Forecasting | Chronological SARIMAX(1,1,1)(1,1,1,12) | RMSE 75.63 (down from 80.66) |
+| Imbalanced NLP Sentiment | 5-Fold CV LinearSVC (`char_wb 3-5`) | 64.25% Macro-F1 (up from 47.52%) |
+| Handwritten Digits | TensorFlow 2.21.0 NN | 97.51% Test Accuracy |
+"""
         )
-        st.dataframe(bench_df, use_container_width=True, hide_index=True)
 
 
 if __name__ == "__main__":

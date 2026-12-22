@@ -72,9 +72,10 @@ def main() -> None:
         bundle, feat_names, target_names = get_iris_bundle()
         m = bundle["metrics"]
         c1, c2, c3 = st.columns(3)
-        c1.metric("Held-Out Test Accuracy", f"{m['accuracy'] * 100:.2f}%")
-        c2.metric("Macro-F1", f"{m['f1_macro'] * 100:.2f}%")
-        c3.metric("Test Samples", str(bundle["test_size"]))
+        f1_val = m.get("f1_macro", m.get("macro_f1", m.get("f1", 0.0)))
+        c1.metric("Held-Out Test Accuracy", f"{m.get('accuracy', 0.0) * 100:.2f}%")
+        c2.metric("Macro-F1", f"{f1_val * 100:.2f}%")
+        c3.metric("Test Samples", str(bundle.get("test_size", 30)))
 
         presets = {
             "Setosa Example": [5.1, 3.5, 1.4, 0.2],

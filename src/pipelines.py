@@ -31,7 +31,7 @@ from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test
 
 from sklearn.naive_bayes import ComplementNB
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 from sklearn.svm import LinearSVC, SVC
 
 
@@ -45,6 +45,15 @@ def _save_artifact(artifact: Any, model_path: Optional[Union[str, Path]]) -> Opt
     return str(path)
 
 
+def _normalize_missing_categorical(X: Any) -> Any:
+    """Normalize Python None values to np.nan in categorical inputs for sklearn compatibility."""
+    if isinstance(X, pd.DataFrame):
+        return X.where(pd.notna(X), np.nan)
+    arr = np.asarray(X, dtype=object)
+    arr[pd.isna(arr)] = np.nan
+    return arr
+
+
 def build_tabular_preprocessor(
     numeric_features: Sequence[str],
     categorical_features: Optional[Sequence[str]] = None,
@@ -52,7 +61,8 @@ def build_tabular_preprocessor(
     """Build a ColumnTransformer for numeric and optional categorical features.
 
     Numeric columns use median imputation + standard scaling.
-    Categorical columns (when present) use most-frequent imputation + one-hot encoding.
+    Categorical columns (when present) normalize None/NaN, then apply
+    most-frequent imputation + one-hot encoding.
     """
     transformers: List[Tuple[str, Pipeline, List[str]]] = []
 
@@ -68,6 +78,7 @@ def build_tabular_preprocessor(
     if categorical_features:
         categorical_pipeline = Pipeline(
             steps=[
+                ("normalize_missing", FunctionTransformer(_normalize_missing_categorical, validate=False)),
                 ("imputer", SimpleImputer(strategy="most_frequent")),
                 ("encoder", OneHotEncoder(handle_unknown="ignore")),
             ]

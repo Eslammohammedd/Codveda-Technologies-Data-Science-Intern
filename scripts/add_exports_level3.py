@@ -1,5 +1,4 @@
 import nbformat
-import os
 
 # Notebook 1: 01_time_series.ipynb
 nb_path_1 = 'level_3_advanced/01_time_series.ipynb'
@@ -57,11 +56,11 @@ os.makedirs('outputs', exist_ok=True)
 os.makedirs('models', exist_ok=True)
 try:
     model.save('models/nn_model.h5')
-    print('✅ Saved neural network model successfully!')
-except:
-    pass
+    print('Saved neural network model successfully.')
+except Exception as exc:
+    print(f'Skipping neural network save: {exc}')
 """
     nb3.cells.append(nbformat.v4.new_code_cell(export_code_3))
     nbformat.write(nb3, nb_path_3)
-except:
-    pass
+except (FileNotFoundError, OSError, ValueError) as exc:
+    print(f"Skipping {nb_path_3}: {exc}")

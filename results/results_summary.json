@@ -1,0 +1,41 @@
+{
+  "generated_utc": "2026-12-25T16:47:08Z",
+  "environment": {
+    "scikit_learn": "1.10.0",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "statsmodels": "0.15.0"
+  },
+  "evaluations": {
+    "house_price_regression": {
+      "train_size": 404,
+      "test_size": 102,
+      "r2": 0.8924,
+      "rmse": 2.8089,
+      "mae": 2.0381
+    },
+    "iris_classification": {
+      "train_size": 120,
+      "test_size": 30,
+      "accuracy": 0.9667,
+      "macro_f1": 0.9666,
+      "precision": 0.9697,
+      "recall": 0.9667
+    },
+    "airline_sarimax": {
+      "train_size": 120,
+      "test_size": 24,
+      "rmse": 75.6254,
+      "mae": 69.8958
+    },
+    "sentiment_nlp_cv": {
+      "train_size": 169,
+      "test_size": 43,
+      "num_classes": 8,
+      "selected_model": "tfidf_char_linearsvc",
+      "cv_macro_f1": 0.6324,
+      "test_accuracy": 0.6744,
+      "test_macro_f1": 0.665
+    }
+  }
+}

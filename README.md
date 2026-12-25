@@ -10,7 +10,7 @@ This repository contains the end-to-end deliverables for the **Codveda Technolog
 
 ## Problem Statement
 
-Real-world data science workflows require reproducible preprocessing, leak-free model validation, and self-contained model serialization. Early notebook drafts often fit scalers, imputers, or TF-IDF vectorizers on the full dataset before `train_test_split`, or overwrite a shared `scaler.pkl` across tasks. This repository addresses those engineering issues while keeping every internship task structured and easy to inspect.
+Real-world data science workflows require reproducible preprocessing, split-before-fit model validation, and self-contained model serialization. Early notebook drafts often fit scalers, imputers, or TF-IDF vectorizers on the full dataset before `train_test_split`, or overwrite a shared `scaler.pkl` across tasks. This repository addresses those engineering issues while keeping every internship task structured and easy to inspect.
 
 ---
 
@@ -174,18 +174,16 @@ print(result["metrics"])
 
 ---
 
-## Verified Phase 3 Results (Zero Data Leakage)
+## Verified Reproducible Evaluation Results (`scripts/evaluate_all.py`)
 
-- **Regression (`house_prices.csv`, 506 rows):** `R² = 0.8921`, `RMSE = 2.8130`, `MAE = 2.0411`
-- **Classification (`iris.csv`, all 3 classes):** `Accuracy = 96.67%`, `Precision = 96.97%`, `Recall = 96.67%`, `Macro-F1 = 96.66%`
-- **Time Series (`airline_passengers.csv`, chronological 120/24 split, `SARIMAX(1,1,1)(1,1,1,12)`):** `RMSE = 75.63`, `MAE = 69.90` (improved over old non-seasonal ARIMA `RMSE = 80.66`)
-- **NLP (`sentiment_reviews.csv`, 8 classes >=15 samples, 5-fold Stratified CV on Train only):**
-  - Old leaked notebook: `21% Acc / 0.08 Macro-F1`
-  - Phase 2 baseline (`word TF-IDF + LogReg`): `55.81% Acc / 47.52% Macro-F1` (`CV = 0.5374`)
-  - Phase 3 CV winner (`char_wb (3,5) TF-IDF + LinearSVC(balanced)`): **`62.79% Acc / 64.25% Macro-F1`** (`CV = 0.6610`, `+16.73` Macro-F1 pts on untouched test set!)
-- **Neural Networks (`03_neural_networks.ipynb`, TensorFlow `2.21.0`, MNIST `60,000 / 10,000` on Google Colab L4):**
-  - Baseline (`lr=0.001, batch=32`, 5 epochs, `29.12s`): **`97.51%` Test Accuracy**, `0.0787` Test Loss
-  - Tuned (`lr=0.01, batch=128`, 5 epochs, `20.56s`): `96.94%` Test Accuracy, `0.1177` Test Loss
+All tabular, time-series, and NLP metrics below are reproduced by running `python scripts/evaluate_all.py` and tracked in `results/results_summary.json`, `results/evaluation_config.json`, and `results/evaluation_metrics.csv`:
+
+- **Regression (`house_prices.csv`, 506 rows, 404/102 split):** `R² = 0.8924`, `RMSE = 2.8089`, `MAE = 2.0381`
+- **Classification (`iris.csv`, 150 rows, 120/30 stratified split):** `Accuracy = 96.67%`, `Precision = 96.97%`, `Recall = 96.67%`, `Macro-F1 = 96.66%`
+- **Time Series (`airline_passengers.csv`, chronological 120/24 split, `SARIMAX(1,1,1)(1,1,1,12)`):** `RMSE = 75.63`, `MAE = 69.90`
+- **NLP (`sentiment_reviews.csv`, 8 classes >=15 samples, 169/43 stratified split, 5-fold Stratified CV on Train only):**
+  - Selected model (`char_wb (3,5) TF-IDF + LinearSVC(class_weight='balanced')`): **`66.50%` Held-out Macro-F1 / `67.44%` Test Accuracy** (`Train 5-fold CV = 63.24%`)
+- **Neural Networks (`03_neural_networks.ipynb`):** TensorFlow neural network workflow for MNIST handwritten digit classification (executed separately in Colab; omitted from CPU automated runner).
 
 ---
 

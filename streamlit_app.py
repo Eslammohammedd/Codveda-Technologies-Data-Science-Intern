@@ -1,5 +1,5 @@
 """
-Interactive Streamlit Live Demo — Codveda Technologies Data Science Studio.
+Codveda Technologies — Interactive Data Science Studio (UI Redesign v2)
 
 Integrates:
 - ``src.studio_helpers`` for validated repository dataset loading and tracked
@@ -24,9 +24,39 @@ REPO_ROOT = Path(__file__).resolve().parent
 
 st.set_page_config(
     page_title="Codveda Data Science Studio | Interactive ML Pipelines",
-    page_icon="📊",
     layout="wide",
 )
+
+STUDIO_CSS = """
+<style>
+  .stApp { background-color: #FFFFFF; color: #111827; }
+  h1, h2, h3 { color: #111827 !important; font-family: 'Segoe UI', system-ui, sans-serif; letter-spacing: -0.02em; }
+  p, li, label, span { color: #1F2937; }
+  div[data-testid="stMetric"] {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-top: 3px solid #1D4ED8;
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  div[data-testid="stMetricValue"] { color: #111827 !important; font-weight: 700; }
+  div[data-testid="stMetricLabel"] { color: #475569 !important; font-weight: 600; }
+  .studio-header {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-left: 4px solid #1D4ED8;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+  }
+  .stButton > button[kind="primary"] {
+    background-color: #1D4ED8;
+    border-color: #1D4ED8;
+    color: #FFFFFF;
+    font-weight: 600;
+  }
+</style>
+"""
 
 
 @st.cache_resource(show_spinner="Fitting cached scikit-learn classification pipeline...")
@@ -80,10 +110,15 @@ def build_benchmark_table(summary: Dict[str, Any]) -> pd.DataFrame:
 
 
 def main() -> None:
+    st.markdown(STUDIO_CSS, unsafe_allow_html=True)
     st.title("Codveda Technologies — Interactive Data Science Studio")
-    st.caption(
-        "Live CPU inference & validated dataset explorer backed by `src/studio_helpers.py`, "
-        "`src/data_validation.py`, and `src/pipelines.py`. Inputs stay strictly in memory."
+    st.markdown(
+        '<div class="studio-header">'
+        "Interactive dataset validation, exploratory distributions, and live CPU scikit-learn pipelines "
+        "backed by <code>src/studio_helpers.py</code>, <code>src/data_validation.py</code>, and tracked "
+        "<code>results/results_summary.json</code>. Visitor inputs remain strictly in memory."
+        "</div>",
+        unsafe_allow_html=True,
     )
 
     tab_explore, tab_cls, tab_reg, tab_bench = st.tabs(
@@ -106,15 +141,42 @@ def main() -> None:
             q3.metric("Missing Cells", str(sum(report.null_counts.values())))
             q4.metric("Duplicate Rows", str(report.duplicate_rows))
 
+            col_meta = pd.DataFrame(
+                {
+                    "Column": df.columns,
+                    "Dtype": [str(dt) for dt in df.dtypes],
+                    "Missing": [int(df[c].isna().sum()) for c in df.columns],
+                    "Unique Values": [int(df[c].nunique(dropna=True)) for c in df.columns],
+                }
+            )
+            c_left, c_right = st.columns([1, 1.3], gap="large")
+            with c_left:
+                st.caption("Schema & Data Quality Summary")
+                st.dataframe(col_meta, use_container_width=True, hide_index=True)
+            with c_right:
+                num_cols = df.select_dtypes(include=[np.number]).columns.tolist()
+                if num_cols:
+                    chosen_col = st.selectbox("Inspect numeric feature distribution", num_cols)
+                    series = df[chosen_col].dropna()
+                    min_v, max_v = float(series.min()), float(series.max())
+                    if max_v > min_v:
+                        lo, hi = st.slider(
+                            f"Filter `{chosen_col}` range",
+                            min_value=min_v,
+                            max_value=max_v,
+                            value=(min_v, max_v),
+                        )
+                        filtered = series[(series >= lo) & (series <= hi)]
+                    else:
+                        filtered = series
+                    if len(filtered) > 0:
+                        hist_vals, bin_edges = np.histogram(filtered, bins=12)
+                        hist_df = pd.DataFrame(
+                            {"Bin": [f"{bin_edges[i]:.2f}" for i in range(len(hist_vals))], "Count": hist_vals}
+                        ).set_index("Bin")
+                        st.bar_chart(hist_df)
+            st.caption("Sample Records (First 15 Rows)")
             st.dataframe(df.head(15), use_container_width=True)
-            num_cols = df.select_dtypes(include=[np.number]).columns.tolist()
-            if num_cols:
-                chosen_col = st.selectbox("Inspect numeric feature distribution", num_cols)
-                hist_vals, bin_edges = np.histogram(df[chosen_col].dropna(), bins=12)
-                hist_df = pd.DataFrame(
-                    {"Bin": [f"{bin_edges[i]:.2f}" for i in range(len(hist_vals))], "Count": hist_vals}
-                ).set_index("Bin")
-                st.bar_chart(hist_df)
         except FileNotFoundError as exc:
             st.warning(f"Dataset file unavailable in this container: {exc}")
 
@@ -156,7 +218,11 @@ def main() -> None:
             X_in = pd.DataFrame([inputs], columns=feat_names)
             pred_idx = int(bundle["pipeline"].predict(X_in)[0])
             elapsed_ms = (time.perf_counter() - t0) * 1000
-            st.success(f"Predicted Species: **{target_names[pred_idx].title()}** (CPU inference: {elapsed_ms:.2f} ms)")
+            species = target_names[pred_idx].title()
+            st.success(f"Predicted Species: **{species}** (CPU inference: {elapsed_ms:.2f} ms)")
+            st.caption(
+                f"Prediction produced by training-fit StandardScaler + RBF SVM pipeline on petal/sepal vector {inputs}."
+            )
 
     with tab_reg:
         st.subheader("House Price Regression Pipeline")
@@ -177,6 +243,7 @@ def main() -> None:
                 X_med = pd.DataFrame([medians], columns=feat_cols)
                 pred_val = float(reg_bundle["pipeline"].predict(X_med)[0])
                 st.success(f"Predicted Median Home Value (`{target_col}`): **{pred_val:.2f}**")
+                st.caption("Computed live from the fitted RandomForest regression pipeline using dataset median feature values.")
 
     with tab_bench:
         st.subheader("Verified Reproducible Evaluation Summary (`results/results_summary.json`)")

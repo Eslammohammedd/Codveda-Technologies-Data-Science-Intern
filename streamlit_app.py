@@ -17,7 +17,12 @@ import streamlit as st
 from sklearn.datasets import load_iris
 
 from src.pipelines import train_classification_pipeline, train_regression_pipeline
-from src.studio_helpers import DATASET_REGISTRY, load_registered_dataset, load_tracked_results
+from src.studio_helpers import (
+    DATASET_REGISTRY,
+    apply_explorer_filters,
+    load_registered_dataset,
+    load_tracked_results,
+)
 from ui.styles import STUDIO_CSS
 
 REPO_ROOT = Path(__file__).resolve().parent
@@ -72,43 +77,57 @@ def _render_explorer_tab() -> None:
     num_cols = df.select_dtypes(include=[np.number]).columns.tolist()
     cat_cols = [c for c in df.columns if c not in num_cols]
 
-    # Unified Filter Bar (applies consistently to ALL downstream stats, charts, table & CSV export)
-    f1, f2, f3, f4 = st.columns([1.4, 1.2, 1.4, 0.8])
+    # Unified Filter Bar (independent categorical & numeric selectors + NaN-safe default)
+    f1, f2, f3, f4 = st.columns([1.3, 1.3, 1.1, 0.8])
     search_q = f1.text_input("Search rows (case-insensitive)", value="", key=f"search_{dataset_label}")
     selected_cols = f2.multiselect("Visible columns", options=list(df.columns), default=list(df.columns), key=f"cols_{dataset_label}")
     if not selected_cols:
         selected_cols = list(df.columns)
 
-    filtered = df.copy()
-    if search_q.strip():
-        q = search_q.strip().lower()
-        mask = filtered.astype(str).apply(lambda col: col.str.lower().str.contains(q, regex=False)).any(axis=1)
-        filtered = filtered[mask]
-
+    cat_col_choice: str | None = None
+    chosen_cat_vals: list[str] | None = None
     if cat_cols:
-        cat_col = f3.selectbox("Categorical filter column", ["(None)"] + cat_cols, key=f"catcol_{dataset_label}")
-        if cat_col != "(None)":
-            uniq = sorted(df[cat_col].dropna().astype(str).unique().tolist())[:50]
-            chosen_vals = st.multiselect(f"Keep `{cat_col}` values", options=uniq, default=uniq, key=f"catvals_{dataset_label}")
-            if chosen_vals:
-                filtered = filtered[filtered[cat_col].astype(str).isin(chosen_vals)]
-
-    if num_cols:
-        num_filter_col = f3.selectbox("Numeric range filter column", num_cols, key=f"numcol_{dataset_label}") if not cat_cols else num_cols[0]
-        series = df[num_filter_col].dropna()
-        if len(series) > 0:
-            mn, mx = float(series.min()), float(series.max())
-            if mx > mn:
-                lo, hi = st.slider(f"Range filter for `{num_filter_col}`", min_value=mn, max_value=mx, value=(mn, mx), key=f"rng_{dataset_label}_{num_filter_col}")
-                filtered = filtered[(filtered[num_filter_col] >= lo) & (filtered[num_filter_col] <= hi)]
-            else:
-                st.caption(f"Column `{num_filter_col}` is constant ({mn}); range filter skipped.")
+        cat_pick = f3.selectbox("Categorical filter", ["(None)"] + cat_cols, key=f"catcol_{dataset_label}")
+        if cat_pick != "(None)":
+            cat_col_choice = cat_pick
+            all_uniq = sorted(df[cat_pick].dropna().astype(str).unique().tolist())
+            shown_uniq = all_uniq[:50]
+            if len(all_uniq) > 50:
+                st.caption(f"Showing first 50 of {len(all_uniq)} unique `{cat_pick}` categories. Use the search box above for full-text filtering.")
+            chosen_cat_vals = st.multiselect(f"Keep `{cat_pick}` values", options=shown_uniq, default=shown_uniq, key=f"catvals_{dataset_label}")
 
     if f4.button("Reset Filters", use_container_width=True):
         for k in list(st.session_state.keys()):
-            if any(k.startswith(p) for p in ("search_", "cols_", "catcol_", "catvals_", "numcol_", "rng_")):
+            if any(k.startswith(p) for p in ("search_", "cols_", "catcol_", "catvals_", "numcol_", "rng_", "incna_")):
                 del st.session_state[k]
         st.rerun()
+
+    num_col_choice: str | None = None
+    num_range_choice: tuple[float, float] | None = None
+    include_missing = True
+    if num_cols:
+        nc1, nc2, nc3 = st.columns([1.2, 2.0, 1.0])
+        num_pick = nc1.selectbox("Numeric range filter column", ["(None)"] + num_cols, key=f"numcol_{dataset_label}")
+        if num_pick != "(None)":
+            num_col_choice = num_pick
+            series = df[num_pick].dropna()
+            if len(series) > 0:
+                mn, mx = float(series.min()), float(series.max())
+                if mx > mn:
+                    num_range_choice = nc2.slider(f"Range for `{num_pick}`", min_value=mn, max_value=mx, value=(mn, mx), key=f"rng_{dataset_label}_{num_pick}")
+                    include_missing = nc3.checkbox("Include NaN rows", value=True, key=f"incna_{dataset_label}_{num_pick}")
+                else:
+                    nc2.caption(f"`{num_pick}` is constant ({mn}); range filter skipped.")
+
+    filtered = apply_explorer_filters(
+        df,
+        search_query=search_q,
+        cat_col=cat_col_choice,
+        cat_values=chosen_cat_vals,
+        num_col=num_col_choice,
+        num_range=num_range_choice,
+        include_missing_numeric=include_missing,
+    )
 
     # Filtered KPIs (clearly reflect filtered subset vs total)
     q1, q2, q3, q4 = st.columns(4)
@@ -153,7 +172,7 @@ def _render_explorer_tab() -> None:
             with b_l:
                 box_col = st.selectbox("Box plot feature", f_num_cols, key=f"box_{dataset_label}")
                 fig, ax = plt.subplots(figsize=(5.2, 3.2))
-                ax.boxplot(filtered[box_col].dropna(), vert=False)
+                ax.boxplot(filtered[box_col].dropna(), orientation="horizontal")
                 ax.set_title(f"Box Plot: {box_col}")
                 ax.set_xlabel(box_col)
                 st.pyplot(fig, use_container_width=True)

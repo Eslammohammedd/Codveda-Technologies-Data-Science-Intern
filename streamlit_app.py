@@ -1,10 +1,8 @@
 """
-Codveda Technologies — Interactive Data Science Studio (UI Redesign v2)
+Codveda Technologies — Interactive Data Science Workspace.
 
-Integrates:
-- ``src.studio_helpers`` for validated repository dataset loading and tracked
-  ``results/results_summary.json`` benchmark ingestion (no hardcoded metrics).
-- ``src.pipelines`` for cached scikit-learn classification & regression pipelines.
+Ensures consistent filtering across ALL statistics, charts (histogram, box plot,
+scatter plot, correlation heatmap, missing values), sample records, and CSV export.
 """
 from __future__ import annotations
 
@@ -12,6 +10,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -19,60 +18,21 @@ from sklearn.datasets import load_iris
 
 from src.pipelines import train_classification_pipeline, train_regression_pipeline
 from src.studio_helpers import DATASET_REGISTRY, load_registered_dataset, load_tracked_results
+from ui.styles import STUDIO_CSS
 
 REPO_ROOT = Path(__file__).resolve().parent
 
-st.set_page_config(
-    page_title="Codveda Data Science Studio | Interactive ML Pipelines",
-    layout="wide",
-)
-
-STUDIO_CSS = """
-<style>
-  .stApp { background-color: #FFFFFF; color: #111827; }
-  h1, h2, h3 { color: #111827 !important; font-family: 'Segoe UI', system-ui, sans-serif; letter-spacing: -0.02em; }
-  p, li, label, span { color: #1F2937; }
-  div[data-testid="stMetric"] {
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
-    border-top: 3px solid #1D4ED8;
-    border-radius: 8px;
-    padding: 12px 14px;
-  }
-  div[data-testid="stMetricValue"] { color: #111827 !important; font-weight: 700; }
-  div[data-testid="stMetricLabel"] { color: #475569 !important; font-weight: 600; }
-  .studio-header {
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
-    border-left: 4px solid #1D4ED8;
-    border-radius: 8px;
-    padding: 12px 16px;
-    margin-bottom: 14px;
-  }
-  .stButton > button[kind="primary"] {
-    background-color: #1D4ED8;
-    border-color: #1D4ED8;
-    color: #FFFFFF;
-    font-weight: 600;
-  }
-</style>
-"""
+st.set_page_config(page_title="Codveda Data Science Studio", layout="wide")
 
 
-@st.cache_resource(show_spinner="Fitting cached scikit-learn classification pipeline...")
+@st.cache_resource(show_spinner="Fitting cached Iris SVM pipeline...")
 def get_iris_bundle():
     iris = load_iris(as_frame=True)
-    res = train_classification_pipeline(
-        iris.data,
-        iris.target,
-        test_size=0.2,
-        random_state=42,
-        model_path=None,
-    )
+    res = train_classification_pipeline(iris.data, iris.target, test_size=0.2, random_state=42, model_path=None)
     return res, iris.feature_names, list(iris.target_names)
 
 
-@st.cache_resource(show_spinner="Fitting cached scikit-learn regression pipeline...")
+@st.cache_resource(show_spinner="Fitting cached House Prices pipeline...")
 def get_house_bundle():
     try:
         df, report = load_registered_dataset(REPO_ROOT, "House Prices (Regression)")
@@ -82,11 +42,8 @@ def get_house_bundle():
     num_cols = df_clean.select_dtypes(include=[np.number]).columns.tolist()
     if len(num_cols) < 2:
         return None, [], "", {}, report
-    feat_cols = num_cols[:-1]
-    target_col = num_cols[-1]
-    res = train_regression_pipeline(
-        df_clean[feat_cols], df_clean[target_col], test_size=0.2, random_state=42, model_path=None
-    )
+    feat_cols, target_col = num_cols[:-1], num_cols[-1]
+    res = train_regression_pipeline(df_clean[feat_cols], df_clean[target_col], test_size=0.2, random_state=42, model_path=None)
     return res, feat_cols, target_col, df_clean[feat_cols].median().to_dict(), report
 
 
@@ -100,85 +57,167 @@ def build_benchmark_table(summary: Dict[str, Any]) -> pd.DataFrame:
                 for k, v in payload.items()
                 if k not in {"notes", "dataset"}
             ]
-            rows.append(
-                {
-                    "Task / Pipeline": task_key.replace("_", " ").title(),
-                    "Verified Metrics (Tracked JSON)": " | ".join(metric_parts[:5]),
-                }
-            )
+            rows.append({"Task / Pipeline": task_key.replace("_", " ").title(), "Verified Metrics (Tracked JSON)": " | ".join(metric_parts[:5])})
     return pd.DataFrame(rows)
+
+
+def _render_explorer_tab() -> None:
+    dataset_label = st.selectbox("Select Dataset", list(DATASET_REGISTRY.keys()), key="cod_ds")
+    try:
+        df, report = load_registered_dataset(REPO_ROOT, dataset_label)
+    except FileNotFoundError as exc:
+        st.warning(f"Dataset file unavailable in this container: {exc}")
+        return
+
+    num_cols = df.select_dtypes(include=[np.number]).columns.tolist()
+    cat_cols = [c for c in df.columns if c not in num_cols]
+
+    # Unified Filter Bar (applies consistently to ALL downstream stats, charts, table & CSV export)
+    f1, f2, f3, f4 = st.columns([1.4, 1.2, 1.4, 0.8])
+    search_q = f1.text_input("Search rows (case-insensitive)", value="", key=f"search_{dataset_label}")
+    selected_cols = f2.multiselect("Visible columns", options=list(df.columns), default=list(df.columns), key=f"cols_{dataset_label}")
+    if not selected_cols:
+        selected_cols = list(df.columns)
+
+    filtered = df.copy()
+    if search_q.strip():
+        q = search_q.strip().lower()
+        mask = filtered.astype(str).apply(lambda col: col.str.lower().str.contains(q, regex=False)).any(axis=1)
+        filtered = filtered[mask]
+
+    if cat_cols:
+        cat_col = f3.selectbox("Categorical filter column", ["(None)"] + cat_cols, key=f"catcol_{dataset_label}")
+        if cat_col != "(None)":
+            uniq = sorted(df[cat_col].dropna().astype(str).unique().tolist())[:50]
+            chosen_vals = st.multiselect(f"Keep `{cat_col}` values", options=uniq, default=uniq, key=f"catvals_{dataset_label}")
+            if chosen_vals:
+                filtered = filtered[filtered[cat_col].astype(str).isin(chosen_vals)]
+
+    if num_cols:
+        num_filter_col = f3.selectbox("Numeric range filter column", num_cols, key=f"numcol_{dataset_label}") if not cat_cols else num_cols[0]
+        series = df[num_filter_col].dropna()
+        if len(series) > 0:
+            mn, mx = float(series.min()), float(series.max())
+            if mx > mn:
+                lo, hi = st.slider(f"Range filter for `{num_filter_col}`", min_value=mn, max_value=mx, value=(mn, mx), key=f"rng_{dataset_label}_{num_filter_col}")
+                filtered = filtered[(filtered[num_filter_col] >= lo) & (filtered[num_filter_col] <= hi)]
+            else:
+                st.caption(f"Column `{num_filter_col}` is constant ({mn}); range filter skipped.")
+
+    if f4.button("Reset Filters", use_container_width=True):
+        for k in list(st.session_state.keys()):
+            if any(k.startswith(p) for p in ("search_", "cols_", "catcol_", "catvals_", "numcol_", "rng_")):
+                del st.session_state[k]
+        st.rerun()
+
+    # Filtered KPIs (clearly reflect filtered subset vs total)
+    q1, q2, q3, q4 = st.columns(4)
+    q1.metric("Filtered / Total Rows", f"{len(filtered)} / {report.rows}")
+    q2.metric("Visible Columns", str(len(selected_cols)))
+    q3.metric("Missing Cells (Filtered)", str(int(filtered[selected_cols].isna().sum().sum())))
+    q4.metric("Duplicate Rows (Filtered)", str(int(filtered[selected_cols].duplicated().sum())))
+
+    if filtered.empty:
+        st.warning("No rows match the active filters. Click **Reset Filters** to restore all records.")
+        return
+
+    # Visual Analytics Tabs on filtered_df
+    v_dist, v_box_scat, v_corr, v_table = st.tabs(["Distribution & Missing", "Box & Scatter Plots", "Correlation & Stats", "Filtered Records & Export"])
+    f_num_cols = [c for c in selected_cols if c in num_cols]
+
+    with v_dist:
+        c_l, c_r = st.columns(2, gap="large")
+        with c_l:
+            if f_num_cols:
+                hist_col = st.selectbox("Histogram feature", f_num_cols, key=f"hist_{dataset_label}")
+                vals = filtered[hist_col].dropna()
+                if vals.nunique() > 1:
+                    fig, ax = plt.subplots(figsize=(5.5, 3.2))
+                    ax.hist(vals, bins=15, color="#1D4ED8", edgecolor="white")
+                    ax.set_title(f"Distribution of {hist_col} (n={len(vals)})")
+                    ax.set_xlabel(hist_col)
+                    ax.set_ylabel("Count")
+                    st.pyplot(fig, use_container_width=True)
+                    plt.close(fig)
+                else:
+                    st.info(f"`{hist_col}` has a single unique value in the filtered subset.")
+        with c_r:
+            miss = filtered[selected_cols].isna().sum()
+            miss_df = pd.DataFrame({"Column": miss.index, "Missing Count": miss.values}).set_index("Column")
+            st.caption("Missing Values per Visible Column (Filtered)")
+            st.bar_chart(miss_df)
+
+    with v_box_scat:
+        if len(f_num_cols) >= 1:
+            b_l, b_r = st.columns(2, gap="large")
+            with b_l:
+                box_col = st.selectbox("Box plot feature", f_num_cols, key=f"box_{dataset_label}")
+                fig, ax = plt.subplots(figsize=(5.2, 3.2))
+                ax.boxplot(filtered[box_col].dropna(), vert=False)
+                ax.set_title(f"Box Plot: {box_col}")
+                ax.set_xlabel(box_col)
+                st.pyplot(fig, use_container_width=True)
+                plt.close(fig)
+            with b_r:
+                if len(f_num_cols) >= 2:
+                    x_col = st.selectbox("Scatter X-axis", f_num_cols, index=0, key=f"sx_{dataset_label}")
+                    y_col = st.selectbox("Scatter Y-axis", f_num_cols, index=1, key=f"sy_{dataset_label}")
+                    fig, ax = plt.subplots(figsize=(5.2, 3.2))
+                    ax.scatter(filtered[x_col], filtered[y_col], alpha=0.7, color="#0F766E", s=24)
+                    ax.set_title(f"{y_col} vs {x_col}")
+                    ax.set_xlabel(x_col)
+                    ax.set_ylabel(y_col)
+                    st.pyplot(fig, use_container_width=True)
+                    plt.close(fig)
+                else:
+                    st.info("Select at least two numeric columns to render a scatter plot.")
+        else:
+            st.info("No numeric columns selected for box/scatter plots.")
+
+    with v_corr:
+        if len(f_num_cols) >= 2:
+            corr = filtered[f_num_cols].corr(numeric_only=True)
+            fig, ax = plt.subplots(figsize=(6.2, 3.8))
+            im = ax.imshow(corr.fillna(0.0), cmap="coolwarm", vmin=-1, vmax=1)
+            ax.set_xticks(range(len(corr.columns)))
+            ax.set_yticks(range(len(corr.columns)))
+            ax.set_xticklabels(corr.columns, rotation=45, ha="right", fontsize=8)
+            ax.set_yticklabels(corr.columns, fontsize=8)
+            ax.set_title("Pearson Correlation Heatmap (Filtered Numeric Columns)")
+            fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+            st.pyplot(fig, use_container_width=True)
+            plt.close(fig)
+        st.caption("Descriptive Statistics (Filtered Subset)")
+        st.dataframe(filtered[selected_cols].describe(include="all").transpose(), use_container_width=True)
+
+    with v_table:
+        st.caption(f"Showing up to 50 filtered records (total matching: {len(filtered)}).")
+        st.dataframe(filtered[selected_cols].head(50), use_container_width=True)
+        st.download_button(
+            "Download Filtered CSV",
+            data=filtered[selected_cols].to_csv(index=False).encode("utf-8"),
+            file_name="codveda_filtered_dataset.csv",
+            mime="text/csv",
+        )
 
 
 def main() -> None:
     st.markdown(STUDIO_CSS, unsafe_allow_html=True)
     st.title("Codveda Technologies — Interactive Data Science Studio")
     st.markdown(
-        '<div class="studio-header">'
-        "Interactive dataset validation, exploratory distributions, and live CPU scikit-learn pipelines "
-        "backed by <code>src/studio_helpers.py</code>, <code>src/data_validation.py</code>, and tracked "
-        "<code>results/results_summary.json</code>. Visitor inputs remain strictly in memory."
+        '<div class="studio-top">'
+        "<p>Consistent filtered dataset analytics, live CPU scikit-learn pipelines (<code>src/pipelines.py</code>), "
+        "and verified evaluation benchmarks from <code>results/results_summary.json</code>.</p>"
         "</div>",
         unsafe_allow_html=True,
     )
 
     tab_explore, tab_cls, tab_reg, tab_bench = st.tabs(
-        [
-            "Dataset Explorer & Quality",
-            "Iris 3-Class SVM (Live)",
-            "House Price Regression (Live)",
-            "Tracked Benchmarks (JSON)",
-        ]
+        ["Dataset Explorer & Quality", "Iris 3-Class SVM (Live)", "House Price Regression (Live)", "Tracked Benchmarks (JSON)"]
     )
 
     with tab_explore:
-        st.subheader("Validated Dataset Explorer")
-        dataset_label = st.selectbox("Select bundled repository dataset", list(DATASET_REGISTRY.keys()))
-        try:
-            df, report = load_registered_dataset(REPO_ROOT, dataset_label)
-            q1, q2, q3, q4 = st.columns(4)
-            q1.metric("Rows", str(report.rows))
-            q2.metric("Columns", str(report.cols))
-            q3.metric("Missing Cells", str(sum(report.null_counts.values())))
-            q4.metric("Duplicate Rows", str(report.duplicate_rows))
-
-            col_meta = pd.DataFrame(
-                {
-                    "Column": df.columns,
-                    "Dtype": [str(dt) for dt in df.dtypes],
-                    "Missing": [int(df[c].isna().sum()) for c in df.columns],
-                    "Unique Values": [int(df[c].nunique(dropna=True)) for c in df.columns],
-                }
-            )
-            c_left, c_right = st.columns([1, 1.3], gap="large")
-            with c_left:
-                st.caption("Schema & Data Quality Summary")
-                st.dataframe(col_meta, use_container_width=True, hide_index=True)
-            with c_right:
-                num_cols = df.select_dtypes(include=[np.number]).columns.tolist()
-                if num_cols:
-                    chosen_col = st.selectbox("Inspect numeric feature distribution", num_cols)
-                    series = df[chosen_col].dropna()
-                    min_v, max_v = float(series.min()), float(series.max())
-                    if max_v > min_v:
-                        lo, hi = st.slider(
-                            f"Filter `{chosen_col}` range",
-                            min_value=min_v,
-                            max_value=max_v,
-                            value=(min_v, max_v),
-                        )
-                        filtered = series[(series >= lo) & (series <= hi)]
-                    else:
-                        filtered = series
-                    if len(filtered) > 0:
-                        hist_vals, bin_edges = np.histogram(filtered, bins=12)
-                        hist_df = pd.DataFrame(
-                            {"Bin": [f"{bin_edges[i]:.2f}" for i in range(len(hist_vals))], "Count": hist_vals}
-                        ).set_index("Bin")
-                        st.bar_chart(hist_df)
-            st.caption("Sample Records (First 15 Rows)")
-            st.dataframe(df.head(15), use_container_width=True)
-        except FileNotFoundError as exc:
-            st.warning(f"Dataset file unavailable in this container: {exc}")
+        _render_explorer_tab()
 
     with tab_cls:
         st.subheader("Iris Species Classification (SVM Pipeline)")
@@ -206,32 +245,22 @@ def main() -> None:
 
         in_cols = st.columns(4)
         inputs = []
-        defaults = [5.8, 3.0, 4.3, 1.3]
-        for idx, (fn, dval) in enumerate(zip(feat_names, defaults)):
-            val = in_cols[idx].number_input(
-                fn, min_value=0.1, max_value=10.0, value=float(st.session_state.get(f"iris_{fn}", dval)), step=0.1
-            )
+        for idx, (fn, dval) in enumerate(zip(feat_names, [5.8, 3.0, 4.3, 1.3])):
+            val = in_cols[idx].number_input(fn, min_value=0.1, max_value=10.0, value=float(st.session_state.get(f"iris_{fn}", dval)), step=0.1)
             inputs.append(val)
 
         if st.button("Run Live Iris Prediction", type="primary"):
             t0 = time.perf_counter()
-            X_in = pd.DataFrame([inputs], columns=feat_names)
-            pred_idx = int(bundle["pipeline"].predict(X_in)[0])
+            pred_idx = int(bundle["pipeline"].predict(pd.DataFrame([inputs], columns=feat_names))[0])
             elapsed_ms = (time.perf_counter() - t0) * 1000
-            species = target_names[pred_idx].title()
-            st.success(f"Predicted Species: **{species}** (CPU inference: {elapsed_ms:.2f} ms)")
-            st.caption(
-                f"Prediction produced by training-fit StandardScaler + RBF SVM pipeline on petal/sepal vector {inputs}."
-            )
+            st.success(f"Predicted Species: **{target_names[pred_idx].title()}** (CPU inference: {elapsed_ms:.2f} ms)")
+            st.caption(f"Computed live via StandardScaler + RBF SVM pipeline on feature vector {inputs}.")
 
     with tab_reg:
         st.subheader("House Price Regression Pipeline")
         reg_bundle, feat_cols, target_col, medians, reg_report = get_house_bundle()
         if reg_bundle is None:
-            st.info(
-                "House Prices CSV is not bundled in this lightweight container. "
-                "See the Tracked Benchmarks tab for reproducible results from `scripts/evaluate_all.py`."
-            )
+            st.info("House Prices CSV is not bundled in this container. See Tracked Benchmarks tab.")
         else:
             rm = reg_bundle["metrics"]
             r1, r2, r3 = st.columns(3)
@@ -240,17 +269,14 @@ def main() -> None:
             r3.metric("MAE", f"{rm['mae']:.4f}")
             st.caption(f"Validated dataset: {reg_report.rows} rows × {reg_report.cols} columns (`target={target_col}`).")
             if st.button("Predict Median Feature Vector", type="primary"):
-                X_med = pd.DataFrame([medians], columns=feat_cols)
-                pred_val = float(reg_bundle["pipeline"].predict(X_med)[0])
+                pred_val = float(reg_bundle["pipeline"].predict(pd.DataFrame([medians], columns=feat_cols))[0])
                 st.success(f"Predicted Median Home Value (`{target_col}`): **{pred_val:.2f}**")
-                st.caption("Computed live from the fitted RandomForest regression pipeline using dataset median feature values.")
 
     with tab_bench:
         st.subheader("Verified Reproducible Evaluation Summary (`results/results_summary.json`)")
         try:
             tracked = load_tracked_results(REPO_ROOT)
-            bench_df = build_benchmark_table(tracked)
-            st.dataframe(bench_df, use_container_width=True, hide_index=True)
+            st.dataframe(build_benchmark_table(tracked), use_container_width=True, hide_index=True)
             with st.expander("View Raw Tracked JSON Artifact"):
                 st.json(tracked)
         except FileNotFoundError as exc:

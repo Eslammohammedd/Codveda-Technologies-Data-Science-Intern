@@ -1,13 +1,16 @@
 """
-Interactive Streamlit Live Demo for Codveda Technologies Data Science Internship.
-Uses the project's actual scikit-learn Pipelines (src/pipelines.py) cached via
-@st.cache_resource so models are fitted once at startup, never on every user click.
-No visitor inputs are stored or logged.
+Interactive Streamlit Live Demo — Codveda Technologies Data Science Studio.
+
+Integrates:
+- ``src.studio_helpers`` for validated repository dataset loading and tracked
+  ``results/results_summary.json`` benchmark ingestion (no hardcoded metrics).
+- ``src.pipelines`` for cached scikit-learn classification & regression pipelines.
 """
 from __future__ import annotations
 
 import time
 from pathlib import Path
+from typing import Any, Dict
 
 import numpy as np
 import pandas as pd
@@ -15,9 +18,12 @@ import streamlit as st
 from sklearn.datasets import load_iris
 
 from src.pipelines import train_classification_pipeline, train_regression_pipeline
+from src.studio_helpers import DATASET_REGISTRY, load_registered_dataset, load_tracked_results
+
+REPO_ROOT = Path(__file__).resolve().parent
 
 st.set_page_config(
-    page_title="Codveda Data Science | Interactive ML Pipelines",
+    page_title="Codveda Data Science Studio | Interactive ML Pipelines",
     page_icon="📊",
     layout="wide",
 )
@@ -38,34 +44,79 @@ def get_iris_bundle():
 
 @st.cache_resource(show_spinner="Fitting cached scikit-learn regression pipeline...")
 def get_house_bundle():
-    csv_candidates = [
-        Path("level_2_intermediate/data/house_prices.csv"),
-        Path("data/house_prices.csv"),
-    ]
-    for c in csv_candidates:
-        if c.exists():
-            df = pd.read_csv(c).dropna()
-            num_cols = df.select_dtypes(include=[np.number]).columns.tolist()
-            if len(num_cols) >= 2:
-                feat_cols = num_cols[:-1]
-                target_col = num_cols[-1]
-                res = train_regression_pipeline(
-                    df[feat_cols], df[target_col], test_size=0.2, random_state=42, model_path=None
-                )
-                return res, feat_cols, target_col, df[feat_cols].median().to_dict()
-    return None, [], "", {}
+    try:
+        df, report = load_registered_dataset(REPO_ROOT, "House Prices (Regression)")
+    except FileNotFoundError:
+        return None, [], "", {}, None
+    df_clean = df.dropna()
+    num_cols = df_clean.select_dtypes(include=[np.number]).columns.tolist()
+    if len(num_cols) < 2:
+        return None, [], "", {}, report
+    feat_cols = num_cols[:-1]
+    target_col = num_cols[-1]
+    res = train_regression_pipeline(
+        df_clean[feat_cols], df_clean[target_col], test_size=0.2, random_state=42, model_path=None
+    )
+    return res, feat_cols, target_col, df_clean[feat_cols].median().to_dict(), report
+
+
+def build_benchmark_table(summary: Dict[str, Any]) -> pd.DataFrame:
+    """Format tracked ``results/results_summary.json`` into a clean display table."""
+    rows = []
+    for task_key, payload in summary.items():
+        if isinstance(payload, dict):
+            metric_parts = [
+                f"{k}: {v:.4f}" if isinstance(v, float) else f"{k}: {v}"
+                for k, v in payload.items()
+                if k not in {"notes", "dataset"}
+            ]
+            rows.append(
+                {
+                    "Task / Pipeline": task_key.replace("_", " ").title(),
+                    "Verified Metrics (Tracked JSON)": " | ".join(metric_parts[:5]),
+                }
+            )
+    return pd.DataFrame(rows)
 
 
 def main() -> None:
-    st.title("Codveda Technologies — Interactive Data Science Pipelines")
+    st.title("Codveda Technologies — Interactive Data Science Studio")
     st.caption(
-        "Live CPU inference using training-fit scikit-learn Pipelines from `src/pipelines.py`. "
-        "Visitor inputs are processed in memory only and never stored."
+        "Live CPU inference & validated dataset explorer backed by `src/studio_helpers.py`, "
+        "`src/data_validation.py`, and `src/pipelines.py`. Inputs stay strictly in memory."
     )
 
-    tab_cls, tab_reg, tab_bench = st.tabs(
-        ["Iris 3-Class SVM (Live Inference)", "House Price Regression", "Verified Internship Benchmarks"]
+    tab_explore, tab_cls, tab_reg, tab_bench = st.tabs(
+        [
+            "Dataset Explorer & Quality",
+            "Iris 3-Class SVM (Live)",
+            "House Price Regression (Live)",
+            "Tracked Benchmarks (JSON)",
+        ]
     )
+
+    with tab_explore:
+        st.subheader("Validated Dataset Explorer")
+        dataset_label = st.selectbox("Select bundled repository dataset", list(DATASET_REGISTRY.keys()))
+        try:
+            df, report = load_registered_dataset(REPO_ROOT, dataset_label)
+            q1, q2, q3, q4 = st.columns(4)
+            q1.metric("Rows", str(report.rows))
+            q2.metric("Columns", str(report.cols))
+            q3.metric("Missing Cells", str(sum(report.null_counts.values())))
+            q4.metric("Duplicate Rows", str(report.duplicate_rows))
+
+            st.dataframe(df.head(15), use_container_width=True)
+            num_cols = df.select_dtypes(include=[np.number]).columns.tolist()
+            if num_cols:
+                chosen_col = st.selectbox("Inspect numeric feature distribution", num_cols)
+                hist_vals, bin_edges = np.histogram(df[chosen_col].dropna(), bins=12)
+                hist_df = pd.DataFrame(
+                    {"Bin": [f"{bin_edges[i]:.2f}" for i in range(len(hist_vals))], "Count": hist_vals}
+                ).set_index("Bin")
+                st.bar_chart(hist_df)
+        except FileNotFoundError as exc:
+            st.warning(f"Dataset file unavailable in this container: {exc}")
 
     with tab_cls:
         st.subheader("Iris Species Classification (SVM Pipeline)")
@@ -100,7 +151,7 @@ def main() -> None:
             )
             inputs.append(val)
 
-        if st.button("Run Live Prediction", type="primary"):
+        if st.button("Run Live Iris Prediction", type="primary"):
             t0 = time.perf_counter()
             X_in = pd.DataFrame([inputs], columns=feat_names)
             pred_idx = int(bundle["pipeline"].predict(X_in)[0])
@@ -109,33 +160,34 @@ def main() -> None:
 
     with tab_reg:
         st.subheader("House Price Regression Pipeline")
-        reg_bundle, feat_cols, target_col, medians = get_house_bundle()
+        reg_bundle, feat_cols, target_col, medians, reg_report = get_house_bundle()
         if reg_bundle is None:
             st.info(
-                "Dataset CSV is not bundled in this lightweight deployment container. "
-                "Verified repository benchmark: R² = 0.8924, RMSE = 2.8089, MAE = 2.0381 (`scripts/evaluate_all.py`)."
+                "House Prices CSV is not bundled in this lightweight container. "
+                "See the Tracked Benchmarks tab for reproducible results from `scripts/evaluate_all.py`."
             )
         else:
             rm = reg_bundle["metrics"]
             r1, r2, r3 = st.columns(3)
-            r1.metric("R²", f"{rm['r2']:.4f}")
+            r1.metric("Held-Out R²", f"{rm['r2']:.4f}")
             r2.metric("RMSE", f"{rm['rmse']:.4f}")
             r3.metric("MAE", f"{rm['mae']:.4f}")
-            st.write(f"Target column: `{target_col}` ({len(feat_cols)} numeric features)")
+            st.caption(f"Validated dataset: {reg_report.rows} rows × {reg_report.cols} columns (`target={target_col}`).")
+            if st.button("Predict Median Feature Vector", type="primary"):
+                X_med = pd.DataFrame([medians], columns=feat_cols)
+                pred_val = float(reg_bundle["pipeline"].predict(X_med)[0])
+                st.success(f"Predicted Median Home Value (`{target_col}`): **{pred_val:.2f}**")
 
     with tab_bench:
         st.subheader("Verified Reproducible Evaluation Summary (`results/results_summary.json`)")
-        st.markdown(
-            """
-| Task | Model | Tracked Metric |
-|---|---|---|
-| House Price Regression | RandomForest Pipeline (404/102 split) | R² = 0.8924, RMSE = 2.8089, MAE = 2.0381 |
-| Iris Classification | SVM Pipeline (120/30 stratified) | 96.67% Acc, 96.66% Macro-F1 |
-| Time-Series Forecasting | Chronological SARIMAX(1,1,1)(1,1,1,12) | RMSE 75.63, MAE 69.90 |
-| Imbalanced NLP Sentiment | 5-Fold CV LinearSVC (`char_wb 3-5`, 8 classes) | 66.50% Macro-F1, 67.44% Acc (CV 63.24%) |
-| Handwritten Digits | TensorFlow Neural Network Notebook | Implemented in `03_neural_networks.ipynb` |
-"""
-        )
+        try:
+            tracked = load_tracked_results(REPO_ROOT)
+            bench_df = build_benchmark_table(tracked)
+            st.dataframe(bench_df, use_container_width=True, hide_index=True)
+            with st.expander("View Raw Tracked JSON Artifact"):
+                st.json(tracked)
+        except FileNotFoundError as exc:
+            st.error(str(exc))
 
 
 if __name__ == "__main__":

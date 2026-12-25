@@ -1,0 +1,40 @@
+{
+  "generated_utc": "2026-12-25T16:47:08Z",
+  "python_version": "3.12.13",
+  "packages": {
+    "scikit_learn": "1.10.0",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "statsmodels": "0.15.0"
+  },
+  "random_state": 42,
+  "preprocessing_policy": "Train/test split performed prior to fitting all imputers, scalers, encoders, and TF-IDF vectorizers.",
+  "tasks": {
+    "house_price_regression": {
+      "dataset": "level_2_intermediate/data/house_prices.csv",
+      "rows": 506,
+      "split": "80/20 random_state=42",
+      "model": "RandomForestRegressor(n_estimators=100)"
+    },
+    "iris_classification": {
+      "dataset": "level_2_intermediate/data/iris.csv",
+      "rows": 150,
+      "split": "80/20 stratified random_state=42",
+      "model": "SVC(kernel='rbf', C=1.0)"
+    },
+    "airline_sarimax": {
+      "dataset": "level_3_advanced/data/airline_passengers.csv",
+      "rows": 144,
+      "split": "chronological 120/24",
+      "model": "SARIMAX(1,1,1)(1,1,1,12)"
+    },
+    "sentiment_nlp_cv": {
+      "dataset": "level_3_advanced/data/sentiment_reviews.csv",
+      "filtered_rows": 212,
+      "min_samples_per_class": 15,
+      "num_classes": 8,
+      "split": "80/20 stratified + 5-fold CV on train",
+      "selected_model": "tfidf_char_linearsvc"
+    }
+  }
+}

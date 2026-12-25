@@ -113,7 +113,7 @@ def main() -> None:
         if reg_bundle is None:
             st.info(
                 "Dataset CSV is not bundled in this lightweight deployment container. "
-                "Verified repository benchmark: R² = 0.8921, RMSE = 2.8130, MAE = 2.0411 (`src/pipelines.py`)."
+                "Verified repository benchmark: R² = 0.8924, RMSE = 2.8089, MAE = 2.0381 (`scripts/evaluate_all.py`)."
             )
         else:
             rm = reg_bundle["metrics"]
@@ -124,16 +124,16 @@ def main() -> None:
             st.write(f"Target column: `{target_col}` ({len(feat_cols)} numeric features)")
 
     with tab_bench:
-        st.subheader("Verified Internship Evaluation Summary (8/8 Passing pytest)")
+        st.subheader("Verified Reproducible Evaluation Summary (`results/results_summary.json`)")
         st.markdown(
             """
-| Task | Model | Key Metric |
+| Task | Model | Tracked Metric |
 |---|---|---|
-| House Price Regression | RandomForest Pipeline | R² = 0.8921, RMSE = 2.8130 |
-| Iris Classification | SVM Pipeline | 96.67% Acc, 96.66% Macro-F1 |
-| Time-Series Forecasting | Chronological SARIMAX(1,1,1)(1,1,1,12) | RMSE 75.63 (down from 80.66) |
-| Imbalanced NLP Sentiment | 5-Fold CV LinearSVC (`char_wb 3-5`) | 64.25% Macro-F1 (up from 47.52%) |
-| Handwritten Digits | TensorFlow 2.21.0 NN | 97.51% Test Accuracy |
+| House Price Regression | RandomForest Pipeline (404/102 split) | R² = 0.8924, RMSE = 2.8089, MAE = 2.0381 |
+| Iris Classification | SVM Pipeline (120/30 stratified) | 96.67% Acc, 96.66% Macro-F1 |
+| Time-Series Forecasting | Chronological SARIMAX(1,1,1)(1,1,1,12) | RMSE 75.63, MAE 69.90 |
+| Imbalanced NLP Sentiment | 5-Fold CV LinearSVC (`char_wb 3-5`, 8 classes) | 66.50% Macro-F1, 67.44% Acc (CV 63.24%) |
+| Handwritten Digits | TensorFlow Neural Network Notebook | Implemented in `03_neural_networks.ipynb` |
 """
         )
 

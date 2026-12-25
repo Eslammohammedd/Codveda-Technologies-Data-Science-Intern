@@ -1,0 +1,11 @@
+task,metric,value,train_size,test_size
+house_price_regression,r2,0.8924,404,102
+house_price_regression,rmse,2.8089,404,102
+house_price_regression,mae,2.0381,404,102
+iris_classification,accuracy,0.9667,120,30
+iris_classification,macro_f1,0.9666,120,30
+airline_sarimax,rmse,75.6254,120,24
+airline_sarimax,mae,69.8958,120,24
+sentiment_nlp_cv,cv_macro_f1,0.6324,169,43
+sentiment_nlp_cv,test_macro_f1,0.665,169,43
+sentiment_nlp_cv,test_accuracy,0.6744,169,43

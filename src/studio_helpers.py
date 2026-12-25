@@ -38,3 +38,39 @@ def load_tracked_results(repo_root: Path) -> Dict[str, Any]:
     if not summary_path.is_file():
         raise FileNotFoundError(f"Missing tracked results artifact: {summary_path}")
     return json.loads(summary_path.read_text(encoding="utf-8"))
+
+
+def apply_explorer_filters(
+    df: pd.DataFrame,
+    search_query: str = "",
+    cat_col: str | None = None,
+    cat_values: list[str] | None = None,
+    num_col: str | None = None,
+    num_range: Tuple[float, float] | None = None,
+    include_missing_numeric: bool = True,
+) -> pd.DataFrame:
+    """Apply consistent search, categorical, and NaN-safe numeric range filters to a DataFrame.
+
+    When ``include_missing_numeric`` is True (default), rows with NaN in ``num_col`` are
+    preserved rather than silently dropped by the default full-range slider.
+    """
+    filtered = df.copy()
+    if search_query and search_query.strip():
+        q = search_query.strip().lower()
+        mask = filtered.astype(str).apply(lambda col: col.str.lower().str.contains(q, regex=False)).any(axis=1)
+        filtered = filtered[mask]
+
+    if cat_col and cat_col in filtered.columns and cat_values is not None:
+        if len(cat_values) == 0:
+            return filtered.iloc[0:0]
+        filtered = filtered[filtered[cat_col].astype(str).isin(set(cat_values))]
+
+    if num_col and num_col in filtered.columns and num_range is not None:
+        lo, hi = num_range
+        in_range = (filtered[num_col] >= lo) & (filtered[num_col] <= hi)
+        if include_missing_numeric:
+            filtered = filtered[in_range | filtered[num_col].isna()]
+        else:
+            filtered = filtered[in_range]
+
+    return filtered
